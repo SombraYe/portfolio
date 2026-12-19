@@ -6,6 +6,7 @@
   var values = readout.querySelectorAll('.readout-value');
 
   function typeIn(el, text, speed) {
+    el.style.minHeight = el.offsetHeight + 'px';
     el.textContent = '';
     var i = 0;
     (function step() {
@@ -13,6 +14,8 @@
         el.textContent = text.slice(0, i);
         i++;
         setTimeout(step, speed);
+      } else {
+        el.style.minHeight = '';
       }
     })();
   }
@@ -156,7 +159,7 @@
   var subLinks = document.querySelectorAll('.nav-sub-link');
   var projectStartByKey = {
     healthcare: 'breezy-overview',
-    spatial: 'spatial-flora-transit',
+    spatial: 'numl',
     other: 'other',
     experience: 'about'
   };
@@ -197,7 +200,11 @@
     if (window.history && window.history.pushState) {
       window.history.pushState(null, '', '#' + targetId);
     }
-    if (prefersReducedMotion) finishProgrammaticScroll(programmaticScroll.token);
+    if (prefersReducedMotion) {
+      var token = programmaticScroll.token;
+      // Let the observer process the instant jump before releasing the selected link.
+      programmaticScroll.settleTimer = setTimeout(function () { finishProgrammaticScroll(token); }, 100);
+    }
     return true;
   }
 
@@ -207,10 +214,13 @@
   }
 
   function setActiveNav(projectKey, sectionId) {
-    if (!projectKey) return;
+    if (!projectKey && sectionId !== 'contact' && sectionId !== 'top') return;
 
     subLinks.forEach(function (link) {
-      link.classList.toggle('is-current', link.getAttribute('href') === '#' + sectionId);
+      var current = link.hash === '#' + sectionId;
+      link.classList.toggle('is-current', current);
+      if (current) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
     });
 
     navProjects.forEach(function (project) {
@@ -294,7 +304,7 @@
   });
 
   // Scroll-spy: mark the project + sub-section currently in view.
-  var sections = document.querySelectorAll('[id][data-project]');
+  var sections = document.querySelectorAll('[id][data-project], #contact, #top');
   if (!('IntersectionObserver' in window) || !sections.length) return;
 
   var observer = new IntersectionObserver(
@@ -307,6 +317,11 @@
         var sectionId = entry.target.id;
         var projectKey = entry.target.dataset.project;
 
+        // Keep the parent project highlighted while reading its unlisted sections.
+        var header = entry.target.closest('.case')?.querySelector('.case-header');
+        if (header && !document.querySelector('.nav-sub-link[href="#' + sectionId + '"]')) {
+          sectionId = header.id;
+        }
         setActiveNav(projectKey, sectionId);
       });
     },
